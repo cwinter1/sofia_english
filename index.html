@@ -190,6 +190,31 @@ const GAME_NAMES={fc:'כרטיסיות',wq:'חידון מילים',sp:'איות'
   ps:'זמן הווה פשוט',dc:'כתיב — כתיבה נכונה',ww:'was / were',pr:'עבר סדיר',pi:'עבר לא סדיר'};
 let currentGameId='';
 function loadTrack(){try{return JSON.parse(localStorage.getItem('sofia_track')||'{}')}catch(e){return{}}}
+
+/* ---------- spaced repetition ---------- */
+function loadSR(){try{return JSON.parse(localStorage.getItem('sofia_sr')||'{}')}catch(e){return{}}}
+function saveSR(sr){try{localStorage.setItem('sofia_sr',JSON.stringify(sr))}catch(e){}}
+function srUpdate(en,correct){
+  const sr=loadSR();
+  if(!sr[en])sr[en]={interval:1,due:0,fails:0};
+  const r=sr[en];
+  if(correct){r.interval=Math.min(r.interval*2,30);r.fails=Math.max(0,r.fails-1)}
+  else{r.interval=1;r.fails++}
+  r.due=Date.now()+r.interval*86400000;
+  saveSR(sr);
+}
+function srPick(cat,n=10){
+  const now=Date.now();const sr=loadSR();
+  const all=pool(cat);
+  // מילים שמגיע להן חזרה עכשיו — לפי due
+  const due=all.filter(w=>sr[w.en]&&sr[w.en].due<=now).sort((a,b)=>(sr[a.en].due||0)-(sr[b.en].due||0));
+  // מילים חדשות — לא נלמדו עדיין
+  const fresh=shuffle(all.filter(w=>!sr[w.en]));
+  // מילים שנלמדו ולא צריכות חזרה — למילוי
+  const known=shuffle(all.filter(w=>sr[w.en]&&sr[w.en].due>now));
+  const picked=[...due,...fresh,...known].slice(0,n);
+  return picked.length>0?picked:shuffle(all).slice(0,n);
+}
 function trackGame(id,correct,total){
   if(!id||!total)return;
   try{
@@ -315,10 +340,10 @@ function finish(title,good,total,again){
 const enSpan=t=>`<span class="en">${t}</span>`;
 
 /* ---------- generic multiple choice ---------- */
-function runChoice(title,gen){
+function runChoice(title,gen,onAnswer){
   const qs=gen();const total=qs.length;let queue=qs.map(q=>({...q,tries:0,copy:false,pushed:false})),done=0,good=0,locked=false;
   function show(){
-    if(!queue.length)return finish(title,good,total,()=>runChoice(title,gen));
+    if(!queue.length)return finish(title,good,total,()=>runChoice(title,gen,onAnswer));
     const q=queue[0];locked=false;
     app.innerHTML=`${topbar(title,done+'/'+total)}<div class="bar2"><i style="width:${done/total*100}%"></i></div>
     <div class="card q">${q.hint?`<div class="hint">${q.hint}</div>`:''}<div class="prompt">${q.pen?enSpan(q.prompt):q.prompt}</div>${q.say?'<button class="spk" id="sp">🔊</button>':''}</div>
@@ -328,10 +353,12 @@ function runChoice(title,gen){
     app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
       if(locked)return;const o=q.options[+b.dataset.k];
       if(o===q.answer){locked=true;b.classList.add('ok');
-        if(!q.copy){done++;if(q.tries===0){good++;addStar()}}
+        if(!q.copy){done++;if(q.tries===0){good++;addStar()}
+          if(onAnswer&&!q.copy)onAnswer(q,true)}
         toast(rnd(PRAISE));setTimeout(()=>{queue.shift();show()},850)}
       else{b.classList.add('bad');b.disabled=true;q.tries++;
-        if(!q.pushed&&!q.copy){q.pushed=true;queue.push({...q,copy:true,pushed:true,tries:1})}}
+        if(!q.pushed&&!q.copy){q.pushed=true;queue.push({...q,copy:true,pushed:true,tries:1});
+          if(onAnswer)onAnswer(q,false)}}
     });
   }
   show();
@@ -343,9 +370,10 @@ function distract(w,key,n=3){
   for(const x of c.sort((a,b)=>sc(b)-sc(a))){if(!seen.has(x[key])){seen.add(x[key]);out.push(x[key])}if(out.length>=n)break}
   return out}
 function wordQuiz(cat){
-  runChoice('חידון מילים',()=>shuffle(pool(cat)).slice(0,10).map(w=>{
-    if(Math.random()<.5)return{prompt:w.en,pen:true,say:w.en,hint:'מה הפירוש?',options:shuffle([w.he,...distract(w,'he')]),answer:w.he};
-    return{prompt:w.he,hint:'איך אומרים באנגלית?',options:shuffle([w.en,...distract(w,'en')]),oen:true,answer:w.en}}));
+  runChoice('חידון מילים',()=>srPick(cat,10).map(w=>{
+    if(Math.random()<.5)return{prompt:w.en,pen:true,say:w.en,hint:'מה הפירוש?',options:shuffle([w.he,...distract(w,'he')]),answer:w.he,_en:w.en};
+    return{prompt:w.he,hint:'איך אומרים באנגלית?',options:shuffle([w.en,...distract(w,'en')]),oen:true,answer:w.en,_en:w.en}}),
+    (q,correct)=>srUpdate(q._en,correct));
 }
 function circle(fam,title){
   const verbs=fam==='have'?['have','has']:['am','is','are'];

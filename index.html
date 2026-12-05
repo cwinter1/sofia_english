@@ -199,6 +199,47 @@ function trackGame(id,correct,total){
     localStorage.setItem('sofia_track',JSON.stringify(t));
   }catch(e){}
 }
+
+/* ---------- daily points ---------- */
+function todayKey(){return'pts_'+new Date().toISOString().slice(0,10)}
+function yesterdayKey(){const d=new Date(Date.now()-86400000);return'pts_'+d.toISOString().slice(0,10)}
+function getTodayPts(){try{return+localStorage.getItem(todayKey())||0}catch(e){return 0}}
+function getYesterdayPts(){try{return+localStorage.getItem(yesterdayKey())||0}catch(e){return 0}}
+function addDailyPts(n){
+  try{
+    const k=todayKey();
+    const cur=(+localStorage.getItem(k)||0)+n;
+    localStorage.setItem(k,cur);
+    updateDailyBar();
+    // show motivational message after earning points
+    const yest=getYesterdayPts();
+    if(yest>0&&cur<yest){
+      const left=yest-cur;
+      toast('💪 עוד '+left+' נקודות ואת עוברת את אתמול!');
+    } else if(yest>0&&cur>=yest&&cur-n<yest){
+      toast('🎉 עברת את אתמול! כל הכבוד!');
+    }
+  }catch(e){}
+}
+function updateDailyBar(){
+  const bar=document.getElementById('daily-bar');
+  if(!bar)return;
+  const today=getTodayPts();
+  const yest=getYesterdayPts();
+  const goal=Math.max(yest,50);
+  const pct=Math.min(today/goal*100,100);
+  const diff=today-yest;
+  const diffTxt=yest===0?'':(diff>0?`<span style="color:#4caf50;font-weight:700">+${diff} מאתמול ✓</span>`:`<span style="color:#ff9800">עוד ${-diff} לאתמול</span>`);
+  bar.innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <span style="font-size:.8rem;font-weight:700;color:var(--ink)">⚡ ${today} נקודות היום</span>
+      <span style="font-size:.75rem">${diffTxt}</span>
+    </div>
+    <div style="background:#e0e0e0;border-radius:8px;height:10px;overflow:hidden">
+      <div style="background:linear-gradient(90deg,#ff9800,#f44336);width:${pct}%;height:10px;border-radius:8px;transition:width .4s"></div>
+    </div>
+    ${yest>0?`<div style="font-size:.7rem;color:#aaa;margin-top:2px;text-align:left">אתמול: ${yest} נקודות</div>`:''}`;
+}
 let CAT='all';
 
 /* ---------- streak system ---------- */
@@ -239,7 +280,7 @@ function updateStreakUI(){
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function drawStars(){const s=document.getElementById('stars');s.textContent='⭐ '+stars}
-function addStar(n=1){stars+=n;try{localStorage.setItem('sofia_stars',stars)}catch(e){}drawStars();const s=document.getElementById('stars');s.classList.remove('pop');void s.offsetWidth;s.classList.add('pop');markStreakDay()}
+function addStar(n=1){stars+=n;try{localStorage.setItem('sofia_stars',stars)}catch(e){}drawStars();const s=document.getElementById('stars');s.classList.remove('pop');void s.offsetWidth;s.classList.add('pop');markStreakDay();addDailyPts(n)}
 let VOICES=[],UT=[],unlocked=false,warned=false;
 function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
 try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
@@ -603,6 +644,7 @@ function showReport(){
 function home(){
   const g=(ic,t,sub,id)=>`<button class="tile" data-g="${id}"><span class="ic">${ic}</span>${t}${sub?`<small>${sub}</small>`:''}</button>`;
   app.innerHTML=`
+  <div id="daily-bar" style="padding:4px 0 8px"></div>
   <h2>📚 מילים</h2>
   <div class="chips">${CATS.map(([k,t])=>`<button class="chip ${CAT===k?'on':''}" data-c="${k}">${t}</button>`).join('')}</div>
   <div class="grid">
@@ -641,9 +683,10 @@ function home(){
   rpt.innerHTML='<button class="btn alt" id="rptBtn" style="font-size:.85rem;padding:6px 16px;opacity:.7">📊 דוח לאבא</button>';
   app.appendChild(rpt);
   document.getElementById('rptBtn').onclick=showReport;
+  updateDailyBar();
 }
 try{speechSynthesis.getVoices()}catch(e){}
-drawStars();home();
+drawStars();home();updateDailyBar();
 </script>
 </body>
 </html>

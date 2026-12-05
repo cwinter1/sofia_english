@@ -181,6 +181,24 @@ const PAST_IREG=[
 /* ---------- helpers ---------- */
 const app=document.getElementById('app');
 let stars=0;try{stars=+localStorage.getItem('sofia_stars')||0}catch(e){}
+
+/* ---------- tracking ---------- */
+const GAME_NAMES={fc:'כרטיסיות',wq:'חידון מילים',sp:'איות',mem:'זיכרון',
+  nq:'חידון מספרים',mq:'חידון חודשים',sn:'סדרו מספרים',sm:'סדרו חודשים',
+  ch:'have / has (הקפה)',cb:'am / is / are (הקפה)',sh:'מיון have / has',sb:'מיון am / is / are',
+  sf:'צורות מקוצרות',tb:'טבלאות',bd:'בנו משפט',tr:'תרגמו',
+  ps:'זמן הווה פשוט',dc:'כתיב — כתיבה נכונה',ww:'was / were',pr:'עבר סדיר',pi:'עבר לא סדיר'};
+let currentGameId='';
+function loadTrack(){try{return JSON.parse(localStorage.getItem('sofia_track')||'{}')}catch(e){return{}}}
+function trackGame(id,correct,total){
+  if(!id||!total)return;
+  try{
+    const t=loadTrack();
+    if(!t[id])t[id]={plays:0,correct:0,total:0,lastPlayed:0};
+    t[id].plays++;t[id].correct+=correct;t[id].total+=total;t[id].lastPlayed=Date.now();
+    localStorage.setItem('sofia_track',JSON.stringify(t));
+  }catch(e){}
+}
 let CAT='all';
 
 /* ---------- streak system ---------- */
@@ -250,6 +268,7 @@ const pool=c=>WORDS.filter(w=>(c||CAT)==='all'||w.cat===(c||CAT));
 const topbar=(title,right='')=>`<div class="top"><button class="back" id="bk">🏠</button><b>${title}</b><span>${right}</span></div>`;
 function bindBack(){const b=document.getElementById('bk');if(b)b.onclick=home}
 function finish(title,good,total,again){
+  trackGame(currentGameId,good,total);
   app.innerHTML=`${topbar(title)}<div class="card center"><div class="big panda">🐼</div><h2 style="color:var(--ink)">סיימת!</h2><p>⭐ ${good} מתוך ${total} בניסיון הראשון</p><button class="btn" id="ag">שוב</button><button class="btn alt" id="hm">תפריט</button></div>`;
   bindBack();document.getElementById('ag').onclick=again;document.getElementById('hm').onclick=home}
 const enSpan=t=>`<span class="en">${t}</span>`;
@@ -499,6 +518,87 @@ function tables(){
   bindBack();
 }
 
+/* ---------- parent report ---------- */
+function showReport(){
+  const t=loadTrack();
+  const ids=Object.keys(t);
+  if(!ids.length){
+    app.innerHTML=`${topbar('דוח לאבא 📊')}<div class="card center"><p style="font-size:1.3rem">עוד לא שיחקנו כלום 🙃</p><p>תגידי לסופיה לשחק קצת!</p><button class="btn" onclick="home()">חזרה</button></div>`;
+    bindBack();return;
+  }
+  // sort by plays desc
+  const rows=ids.map(id=>{
+    const d=t[id];
+    const pct=d.total?Math.round(d.correct/d.total*100):0;
+    const days=Math.floor((Date.now()-d.lastPlayed)/86400000);
+    return{id,name:GAME_NAMES[id]||id,plays:d.plays,pct,correct:d.correct,total:d.total,days};
+  }).sort((a,b)=>b.plays-a.plays);
+
+  const totalPlays=rows.reduce((s,r)=>s+r.plays,0);
+  const totalQ=rows.reduce((s,r)=>s+r.total,0);
+  const totalC=rows.reduce((s,r)=>s+r.correct,0);
+  const overall=totalQ?Math.round(totalC/totalQ*100):0;
+
+  // classify
+  const strong=rows.filter(r=>r.pct>=80&&r.total>=5);
+  const weak=rows.filter(r=>r.pct<60&&r.total>=5);
+  const fav=rows[0];
+
+  function bar(pct){
+    const col=pct>=80?'#4caf50':pct>=60?'#ff9800':'#f44336';
+    return`<div style="background:#eee;border-radius:6px;height:8px;margin:3px 0"><div style="background:${col};width:${pct}%;height:8px;border-radius:6px"></div></div>`;
+  }
+  function emoji(pct){return pct>=80?'🟢':pct>=60?'🟡':'🔴'}
+
+  const tableRows=rows.map(r=>`
+    <div style="display:grid;grid-template-columns:1fr 60px 70px;gap:4px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0">
+      <div>
+        <div style="font-size:.9rem;font-weight:600">${emoji(r.pct)} ${r.name}</div>
+        <div style="font-size:.75rem;color:#888">${r.plays} פעמים • לפני ${r.days===0?'היום':r.days+' ימים'}</div>
+        ${bar(r.pct)}
+      </div>
+      <div style="text-align:center;font-size:1rem;font-weight:700;color:${r.pct>=80?'#4caf50':r.pct>=60?'#ff9800':'#f44336'}">${r.pct}%</div>
+      <div style="text-align:center;font-size:.75rem;color:#888">${r.correct}/${r.total}</div>
+    </div>`).join('');
+
+  app.innerHTML=`${topbar('דוח לאבא 📊')}
+  <div style="padding:0 12px 80px">
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:8px">
+        <div><div style="font-size:1.6rem;font-weight:800;color:var(--primary)">${totalPlays}</div><div style="font-size:.75rem;color:#888">סשנים</div></div>
+        <div><div style="font-size:1.6rem;font-weight:800;color:var(--primary)">${overall}%</div><div style="font-size:.75rem;color:#888">דיוק כללי</div></div>
+        <div><div style="font-size:1.6rem;font-weight:800;color:var(--primary)">${stars}⭐</div><div style="font-size:.75rem;color:#888">כוכבים</div></div>
+      </div>
+    </div>
+
+    ${fav?`<div class="card" style="margin-bottom:12px;background:var(--peach-light,#fff3e0)">
+      <div style="font-size:.8rem;color:#888;margin-bottom:4px">❤️ המשחק האהוב</div>
+      <div style="font-weight:700">${fav.name}</div>
+      <div style="font-size:.8rem;color:#888">שיחקה ${fav.plays} פעמים</div>
+    </div>`:''}
+
+    ${strong.length?`<div class="card" style="margin-bottom:12px">
+      <div style="font-size:.8rem;font-weight:700;color:#4caf50;margin-bottom:6px">🟢 חזקה ב:</div>
+      ${strong.map(r=>`<div style="font-size:.85rem;padding:2px 0">${r.name} — ${r.pct}%</div>`).join('')}
+    </div>`:''}
+
+    ${weak.length?`<div class="card" style="margin-bottom:12px">
+      <div style="font-size:.8rem;font-weight:700;color:#f44336;margin-bottom:6px">🔴 צריכה חיזוק:</div>
+      ${weak.map(r=>`<div style="font-size:.85rem;padding:2px 0">${r.name} — ${r.pct}%</div>`).join('')}
+    </div>`:''}
+
+    <div class="card" style="margin-bottom:12px">
+      <div style="font-weight:700;margin-bottom:8px;font-size:.9rem">כל המשחקים</div>
+      ${tableRows}
+    </div>
+
+    <div style="text-align:center;margin-top:8px">
+      <button class="btn alt" onclick="if(confirm('למחוק את כל הנתונים?')){localStorage.removeItem(\'sofia_track\');home()}" style="font-size:.8rem;opacity:.6">🗑️ אפס נתונים</button>
+    </div>
+  </div>`;
+  bindBack();
+}
+
 /* ---------- home ---------- */
 function home(){
   const g=(ic,t,sub,id)=>`<button class="tile" data-g="${id}"><span class="ic">${ic}</span>${t}${sub?`<small>${sub}</small>`:''}</button>`;
@@ -533,8 +633,14 @@ function home(){
    ch:()=>circle('have','have / has'),cb:()=>circle('be','am / is / are'),sh:()=>sortGame('have','מיון have / has'),sb:()=>sortGame('be','מיון am / is / are'),
    sf:shortForms,tb:tables,bd:build,tr:translateGame,
    ps:presentSimple,dc:()=>dictation(CAT),ww:pastWasWere,pr:pastRegular,pi:pastIrregular};
-  app.querySelectorAll('[data-g]').forEach(b=>b.onclick=act[b.dataset.g]);
+  app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{currentGameId=b.dataset.g;act[b.dataset.g]()});
   app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{CAT=b.dataset.c;home()});
+  // dad report button
+  const rpt=document.createElement('div');
+  rpt.style.cssText='text-align:center;margin:18px 0 6px';
+  rpt.innerHTML='<button class="btn alt" id="rptBtn" style="font-size:.85rem;padding:6px 16px;opacity:.7">📊 דוח לאבא</button>';
+  app.appendChild(rpt);
+  document.getElementById('rptBtn').onclick=showReport;
 }
 try{speechSynthesis.getVoices()}catch(e){}
 drawStars();home();

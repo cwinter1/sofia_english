@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="האנגלית">
 <title>האנגלית של סופיה</title>
 <style>
-:root{--bg:#eefaff;--card:#fff;--ink:#1f3a4d;--pri:#1d9bd8;--pri2:#8fd3f4;--ok:#00b894;--bad:#e17055;--warn:#fdcb6e;--soft:#e0f4fd}
+:root{--bg:#eefaff;--card:#fff;--ink:#1f3a4d;--pri:#1d9bd8;--pri2:#8fd3f4;--ok:#00b894;--bad:#e17055;--warn:#fdcb6e;--soft:#e0f4fd;--fire:#ff6b35}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Arial,sans-serif;min-height:100vh}
@@ -68,11 +68,16 @@ h2{font-size:1.05rem;margin:22px 4px 8px;color:var(--pri)}
 table{border-collapse:collapse;width:100%;margin:6px 0}
 td,th{border:1px solid var(--pri2);padding:8px;text-align:center;background:#fff}
 th{background:var(--soft)}
+.streak-bar{background:linear-gradient(135deg,#ff6b35,#f7c59f);border-radius:16px;padding:10px 16px;margin-bottom:12px;display:flex;align-items:center;gap:10px;color:#fff;font-weight:700}
+.streak-bar .sn{font-size:1.6rem}.streak-bar .st{font-size:1rem;line-height:1.3}
+.dictopt{border:2px solid var(--pri2);background:#fff;border-radius:14px;padding:12px 8px;font-size:1.1rem;color:var(--ink);font-weight:600;direction:ltr;text-align:center}
+.dictopt.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.dictopt.bad{background:var(--bad);border-color:var(--bad);color:#fff;animation:shake .35s}
 @media(max-width:380px){.prompt{font-size:1.5rem}.opt{font-size:1.05rem}}
 </style>
 </head>
 <body>
-<header><h1>🐼 האנגלית של סופיה</h1><div id="stars">⭐ 0</div></header>
+<header><h1>🐼 האנגלית של סופיה</h1><div style="display:flex;gap:8px;align-items:center"><div id="streak-h" style="display:none"></div><div id="stars">⭐ 0</div></div></header>
 <main id="app"></main>
 <script>
 /* ---------- data ---------- */
@@ -80,7 +85,7 @@ const N=[['one',1],['two',2],['three',3],['four',4],['five',5],['six',6],['seven
 const M=[['January','ינואר'],['February','פברואר'],['March','מרץ'],['April','אפריל'],['May','מאי'],['June','יוני'],['July','יולי'],['August','אוגוסט'],['September','ספטמבר'],['October','אוקטובר'],['November','נובמבר'],['December','דצמבר']];
 const W0=[['a lot of','הרבה'],['age','גיל'],['also','גם'],['always','תמיד'],['at night','בלילה'],['beautiful','יפה'],['because','כי'],['begin','להתחיל'],['best','הכי טוב'],['better','טוב יותר'],['birthday','יום הולדת'],['break','הפסקה / לשבור'],['but','אבל'],['call','לקרוא / להתקשר'],['closed','סגור'],['cry','לבכות'],['different','שונה'],['every','כל'],['fast','מהיר'],['find','למצוא'],['first','ראשון'],['flower','פרח'],['for','בשביל'],['give','לתת'],['hard','קשה'],['help','לעזור'],["I'm sorry","אני מצטערת"],['idea','רעיון'],['if','אם'],['important','חשוב'],['into','לתוך'],['kid','ילד'],['learn','ללמוד'],['like','לאהוב / כמו'],['money','כסף'],['month','חודש'],['more','עוד'],['near','קרוב'],['next','הבא'],['nice','נחמד'],['now','עכשיו'],['old','ישן / זקן'],['other','אחר'],['people','אנשים'],['perhaps','אולי'],['put','לשים'],['road','כביש'],['sick','חולה'],['special','מיוחד'],['tell a story','לספר סיפור'],['the same','אותו דבר'],['their','שלהם'],['time','זמן / שעה'],['together','ביחד'],['too','מדי'],['use','להשתמש'],['wait','לחכות'],['wash','לשטוף'],['with','עם'],['year','שנה'],['young','צעיר'],['blanket','שמיכה'],['brush','מברשת'],['chess','שחמט'],['choose','לבחור'],['hobby','תחביב'],['information','מידע'],['look for','לחפש'],['pool','בריכה'],['race','מרוץ'],['secret','סוד'],['take care of','לטפל ב'],['team','קבוצה'],['toy','צעצוע'],['win','לנצח']];
 const WORDS=[...W0.map(([en,he])=>({en,he,cat:'w'})),...N.map(([en,n])=>({en,he:String(n),cat:'n'})),...M.map(([en,he])=>({en,he,cat:'m'}))];
-const CATS=[['all','הכל'],['w','מילים'],['n','מספרים'],['m','חודשים']];
+const CATS=[['all','הכל'],['w','מילים'],['n','מספרים'],['m','חודשים'],['sc','בית ספר'],['fd','אוכל'],['an','בעלי חיים'],['bd','גוף']];
 const SENT=[
 ['He has good friends.','יש לו חברים טובים.'],['I have blue eyes.','יש לי עיניים כחולות.'],['It has special food.','יש לו אוכל מיוחד.'],
 ['You have an old computer.','יש לך מחשב ישן.'],['You have black hair.','יש לך שיער שחור.'],['We have a big class.','יש לנו כיתה גדולה.'],
@@ -98,14 +103,125 @@ const SUBJ=[['I','1'],['you','2'],['we','p'],['they','p'],['he','3'],['she','3']
 const SF=[['I am',"I'm"],['He is',"He's"],['She is',"She's"],['It is',"It's"],['We are',"We're"],['You are',"You're"],['They are',"They're"]];
 const PRAISE=['יפה מאוד! 🎉','כל הכבוד! ⭐','מצוין! 👏','וואו! 🌟','נכון! 💪','סופיה אלופה! 🏆'];
 
+/* ---------- extra vocabulary ---------- */
+const SCHOOL=[['blackboard','לוח'],['chalk','גיר'],['classroom','כיתה'],['desk','שולחן כתיבה'],['dictionary','מילון'],['eraser','מחק'],['exam','בחינה'],['glue','דבק'],['homework','שיעורי בית'],['library','ספרייה'],['notebook','מחברת'],['pencil','עיפרון'],['pencil case','קלמר'],['ruler','סרגל'],['scissors','מספריים'],['school bag','תיק בית ספר'],['subject','מקצוע'],['teacher','מורה']];
+const FOOD=[['apple','תפוח'],['banana','בננה'],['bread','לחם'],['butter','חמאה'],['cake','עוגה'],['carrot','גזר'],['cheese','גבינה'],['chicken','עוף'],['chocolate','שוקולד'],['cucumber','מלפפון'],['egg','ביצה'],['fish','דג'],['ice cream','גלידה'],['juice','מיץ'],['milk','חלב'],['orange','תפוז'],['pasta','פסטה'],['pizza','פיצה'],['potato','תפוח אדמה'],['rice','אורז'],['salad','סלט'],['sandwich','כריך'],['soup','מרק'],['tomato','עגבנייה'],['water','מים'],['yogurt','יוגורט']];
+const ANIMALS=[['bear','דוב'],['bird','ציפור'],['butterfly','פרפר'],['cat','חתול'],['cow','פרה'],['crocodile','תנין'],['dog','כלב'],['dolphin','דולפין'],['elephant','פיל'],['fish','דג'],['fox','שועל'],['giraffe','ג׳ירפה'],['horse','סוס'],['lion','אריה'],['monkey','קוף'],['penguin','פינגווין'],['rabbit','ארנב'],['sheep','כבשה'],['snake','נחש'],['tiger','נמר'],['turtle','צב'],['wolf','זאב'],['zebra','זברה']];
+const BODY=[['arm','זרוע'],['back','גב'],['chest','חזה'],['ear','אוזן'],['elbow','מרפק'],['eye','עין'],['finger','אצבע'],['foot','כף רגל'],['hand','יד'],['head','ראש'],['knee','ברך'],['leg','רגל'],['mouth','פה'],['neck','צוואר'],['nose','אף'],['shoulder','כתף'],['stomach','בטן'],['toe','אצבע רגל'],['tooth','שן']];
+
+const SCHOOL_W=SCHOOL.map(([en,he])=>({en,he,cat:'sc'}));
+const FOOD_W=FOOD.map(([en,he])=>({en,he,cat:'fd'}));
+const ANIMALS_W=ANIMALS.map(([en,he])=>({en,he,cat:'an'}));
+const BODY_W=BODY.map(([en,he])=>({en,he,cat:'bd'}));
+
+/* extend WORDS with new cats */
+WORDS.push(...SCHOOL_W,...FOOD_W,...ANIMALS_W,...BODY_W);
+
+/* ---------- Present Simple data ---------- */
+const PRESENT_SUBJ=['I','You','We','They','He','She','It'];
+const PRESENT_VERBS=[
+  ['like','likes','לאהוב','I like pizza.','He likes cats.'],
+  ['love','loves','לאהוב מאוד','I love music.','She loves dogs.'],
+  ['eat','eats','לאכול','We eat breakfast.','He eats rice.'],
+  ['drink','drinks','לשתות','They drink water.','She drinks milk.'],
+  ['play','plays','לשחק','We play football.','He plays chess.'],
+  ['read','reads','לקרוא','I read books.','She reads every day.'],
+  ['write','writes','לכתוב','We write in class.','He writes fast.'],
+  ['watch','watches','לצפות','They watch TV.','She watches films.'],
+  ['go','goes','ללכת / להגיע','I go to school.','She goes home.'],
+  ['run','runs','לרוץ','We run in PE.','He runs fast.'],
+  ['sing','sings','לשיר','I sing in class.','She sings well.'],
+  ['swim','swims','לשחות','They swim in summer.','He swims every day.'],
+  ['walk','walks','ללכת ברגל','We walk to school.','She walks the dog.'],
+  ['sleep','sleeps','לישון','I sleep eight hours.','The cat sleeps a lot.'],
+  ['study','studies','ללמוד','They study English.','She studies hard.'],
+];
+
+/* ---------- Past Simple data ---------- */
+const PAST_PAIRS=[
+  ['today I am happy','yesterday I was happy'],['today she is tired','yesterday she was tired'],
+  ['today we are at school','yesterday we were at school'],['today they are busy','yesterday they were busy'],
+  ['today he is sick','yesterday he was sick'],
+];
+const PAST_REG=[
+  {base:'walk',past:'walked',he:'ללכת',ex:'She walked to school.'},
+  {base:'play',past:'played',he:'לשחק',ex:'We played football.'},
+  {base:'watch',past:'watched',he:'לצפות',ex:'They watched a film.'},
+  {base:'talk',past:'talked',he:'לדבר',ex:'He talked a lot.'},
+  {base:'listen',past:'listened',he:'להאזין',ex:'She listened to music.'},
+  {base:'clean',past:'cleaned',he:'לנקות',ex:'I cleaned my room.'},
+  {base:'finish',past:'finished',he:'לסיים',ex:'We finished the test.'},
+  {base:'visit',past:'visited',he:'לבקר',ex:'They visited grandma.'},
+  {base:'call',past:'called',he:'להתקשר',ex:'She called her friend.'},
+  {base:'open',past:'opened',he:'לפתוח',ex:'He opened the door.'},
+  {base:'close',past:'closed',he:'לסגור',ex:'I closed the window.'},
+  {base:'help',past:'helped',he:'לעזור',ex:'You helped me a lot.'},
+  {base:'use',past:'used',he:'להשתמש',ex:'She used a pencil.'},
+  {base:'need',past:'needed',he:'לצטרך',ex:'We needed more time.'},
+  {base:'want',past:'wanted',he:'לרצות',ex:'He wanted ice cream.'},
+];
+const PAST_IREG=[
+  {base:'go',past:'went',he:'ללכת',ex:'She went to school.'},
+  {base:'eat',past:'ate',he:'לאכול',ex:'We ate lunch.'},
+  {base:'drink',past:'drank',he:'לשתות',ex:'He drank water.'},
+  {base:'read',past:'read',he:'לקרוא',ex:'I read a book.'},
+  {base:'run',past:'ran',he:'לרוץ',ex:'She ran fast.'},
+  {base:'see',past:'saw',he:'לראות',ex:'We saw a film.'},
+  {base:'have',past:'had',he:'לקבל / לאחוז',ex:'She had a great idea.'},
+  {base:'make',past:'made',he:'להכין',ex:'He made a sandwich.'},
+  {base:'take',past:'took',he:'לקחת',ex:'I took my bag.'},
+  {base:'write',past:'wrote',he:'לכתוב',ex:'She wrote a story.'},
+  {base:'come',past:'came',he:'לבוא',ex:'They came to school.'},
+  {base:'give',past:'gave',he:'לתת',ex:'She gave me a pen.'},
+  {base:'find',past:'found',he:'למצוא',ex:'We found the key.'},
+  {base:'sing',past:'sang',he:'לשיר',ex:'She sang a song.'},
+  {base:'swim',past:'swam',he:'לשחות',ex:'He swam in the pool.'},
+];
+
 /* ---------- helpers ---------- */
 const app=document.getElementById('app');
 let stars=0;try{stars=+localStorage.getItem('sofia_stars')||0}catch(e){}
 let CAT='all';
+
+/* ---------- streak system ---------- */
+let streak=0,streakToday=false;
+(function initStreak(){
+  try{
+    const today=new Date().toDateString();
+    const last=localStorage.getItem('sofia_streak_date');
+    streak=+localStorage.getItem('sofia_streak')||0;
+    const yesterday=new Date(Date.now()-86400000).toDateString();
+    if(last===today){streakToday=true}
+    else if(last===yesterday){/* keep streak, today not yet counted */}
+    else{streak=0}
+  }catch(e){}
+  updateStreakUI();
+})();
+function markStreakDay(){
+  try{
+    const today=new Date().toDateString();
+    const last=localStorage.getItem('sofia_streak_date');
+    if(last!==today){
+      const yesterday=new Date(Date.now()-86400000).toDateString();
+      streak=(last===yesterday||!last)?streak+1:1;
+      streakToday=true;
+      localStorage.setItem('sofia_streak',streak);
+      localStorage.setItem('sofia_streak_date',today);
+      updateStreakUI();
+      if(streak>1)toast('🔥 '+streak+' ימים ברצף!');
+    }
+  }catch(e){}
+}
+function updateStreakUI(){
+  const h=document.getElementById('streak-h');
+  if(!h)return;
+  if(streak>=1){h.style.display='';h.innerHTML=`🔥${streak}`;h.style.cssText='display:flex;align-items:center;background:#ff6b35;color:#fff;border-radius:16px;padding:3px 10px;font-weight:700;font-size:.95rem;gap:3px'}
+  else h.style.display='none';
+}
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function drawStars(){const s=document.getElementById('stars');s.textContent='⭐ '+stars}
-function addStar(n=1){stars+=n;try{localStorage.setItem('sofia_stars',stars)}catch(e){}drawStars();const s=document.getElementById('stars');s.classList.remove('pop');void s.offsetWidth;s.classList.add('pop')}
+function addStar(n=1){stars+=n;try{localStorage.setItem('sofia_stars',stars)}catch(e){}drawStars();const s=document.getElementById('stars');s.classList.remove('pop');void s.offsetWidth;s.classList.add('pop');markStreakDay()}
 let VOICES=[],UT=[],unlocked=false,warned=false;
 function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
 try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
@@ -293,6 +409,87 @@ function build(){
   next();
 }
 
+/* ---------- dictation game ---------- */
+function dictation(cat){
+  const list=shuffle(pool(cat)).slice(0,10);let i=0,good=0;
+  function next(){
+    if(i>=list.length)return finish('כתיב — כתיבה נכונה',good,list.length,()=>dictation(cat));
+    const w=list[i];
+    // create 3 wrong spellings
+    const wrongs=[];
+    const letters='aeiouaeiou';
+    function wrongVersion(word){
+      const a=[...word];
+      const r=Math.floor(Math.random()*3);
+      if(r===0&&a.length>2){const p=Math.floor(Math.random()*(a.length-1));[a[p],a[p+1]]=[a[p+1],a[p]]}
+      else if(r===1){const v=letters[Math.floor(Math.random()*letters.length)];a[Math.floor(Math.random()*a.length)]=v}
+      else{a.push(a[Math.floor(Math.random()*a.length)])}
+      const v=a.join('');return v===word?v+'s':v;
+    }
+    const seen=new Set([w.en]);
+    while(wrongs.length<3){const v=wrongVersion(w.en);if(!seen.has(v)){seen.add(v);wrongs.push(v)}}
+    const opts=shuffle([w.en,...wrongs]);let locked=false;
+    app.innerHTML=`${topbar('כתיב',(i+1)+'/'+list.length)}<div class="bar2"><i style="width:${i/list.length*100}%"></i></div>
+    <div class="card q" style="gap:14px">
+      <div class="hint">הקשיבו ובחרו את הכתיב הנכון</div>
+      <div class="prompt">${w.he}</div>
+      <button class="spk" id="sp" style="width:72px;height:72px;font-size:2rem">🔊</button>
+    </div>
+    <div class="opts" style="grid-template-columns:1fr 1fr">${opts.map((o,k)=>`<button class="dictopt" data-k="${k}" data-o="${o}">${o}</button>`).join('')}</div>`;
+    bindBack();
+    const sp=document.getElementById('sp');sp.onclick=()=>speak(w.en);speak(w.en);
+    app.querySelectorAll('.dictopt').forEach(b=>b.onclick=()=>{
+      if(locked)return;locked=true;
+      if(b.dataset.o===w.en){b.classList.add('ok');if(i===0||true){good++;addStar();}toast(rnd(PRAISE));speak(w.en);setTimeout(()=>{i++;next()},1100)}
+      else{b.classList.add('bad');app.querySelectorAll('.dictopt').forEach(x=>{if(x.dataset.o===w.en)x.classList.add('ok')});setTimeout(()=>{i++;next()},1300)}
+    });
+  }
+  next();
+}
+
+/* ---------- Present Simple game ---------- */
+function presentSimple(){
+  runChoice('זמן הווה פשוט',()=>shuffle(PRESENT_VERBS).slice(0,10).map(v=>{
+    const isHe=Math.random()<.5;
+    const subj=isHe?rnd(['He','She','It']):rnd(['I','You','We','They']);
+    const correct=isHe?v[1]:v[0];
+    const wrong=isHe?v[0]:v[1];
+    // extra distractors: add -s/-es or -ed form
+    const extras=shuffle([v[0]+'s',v[0]+'ed',v[0]+'ing'].filter(x=>x!==correct&&x!==wrong));
+    const opts=shuffle([correct,wrong,...extras].filter((x,i,a)=>a.indexOf(x)===i).slice(0,4));
+    return{prompt:`${subj} _____ (${v[2]})`,pen:true,hint:'בחרו את הפועל הנכון',
+      options:opts,oen:true,answer:correct,say:isHe?v[4]:v[3]};
+  }));
+}
+
+/* ---------- Past Simple: was/were ---------- */
+function pastWasWere(){
+  runChoice('was / were',()=>shuffle(PAST_PAIRS.concat(PAST_PAIRS)).slice(0,10).map(([now,past])=>{
+    const verb=past.match(/\b(was|were)\b/)[1];
+    const display=past.replace(/\b(was|were)\b/,'_____');
+    return{prompt:display,pen:true,hint:'בחרו: was או were?',options:['was','were'],oen:true,answer:verb,say:past};
+  }));
+}
+
+/* ---------- Past Simple: regular verbs ---------- */
+function pastRegular(){
+  runChoice('עבר — פעלים סדירים',()=>shuffle(PAST_REG).slice(0,10).map(v=>{
+    const fakes=[v.base,v.base+'s',v.base+'d',v.base+'ing'].filter(x=>x!==v.past);
+    const opts=shuffle([v.past,...shuffle(fakes).slice(0,3)]).slice(0,4);
+    return{prompt:`${v.ex.replace(v.past,'_____')}`,pen:true,hint:`הפועל: ${v.he} (עבר)`,options:opts,oen:true,answer:v.past,say:v.ex};
+  }));
+}
+
+/* ---------- Past Simple: irregular verbs ---------- */
+function pastIrregular(){
+  const allPasts=PAST_IREG.map(v=>v.past);
+  runChoice('עבר — פעלים לא סדירים',()=>shuffle(PAST_IREG).slice(0,10).map(v=>{
+    const fakes=shuffle(allPasts.filter(p=>p!==v.past)).slice(0,3);
+    const opts=shuffle([v.past,...fakes]);
+    return{prompt:`${v.base} ← ?`,pen:true,hint:`מה צורת העבר של: ${v.he}`,options:opts,oen:true,answer:v.past,say:v.ex};
+  }));
+}
+
 /* ---------- reference tables ---------- */
 function tables(){
   app.innerHTML=`${topbar('טבלאות עזר')}
@@ -322,11 +519,20 @@ function home(){
    ${g('✂️','<span class="en">I\'m, He\'s</span>','צורות מקוצרות','sf')}${g('📖','טבלאות','עזרה','tb')}
   </div>
   <h2>💬 משפטים</h2>
-  <div class="grid">${g('🧱','בנו משפט','סדרו את המילים','bd')}${g('🔁','תרגמו','בחרו תרגום','tr')}</div>`;
+  <div class="grid">${g('🧱','בנו משפט','סדרו את המילים','bd')}${g('🔁','תרגמו','בחרו תרגום','tr')}</div>
+  <h2>🎓 כיתה ה׳ — זמן הווה</h2>
+  <div class="grid">
+   ${g('▶️','זמן הווה פשוט','like / likes','ps')}${g('🔊','כתיב','שמעו ובחרו','dc')}
+  </div>
+  <h2>⏮️ כיתה ה׳ — עבר</h2>
+  <div class="grid">
+   ${g('🕐','was / were','היה / היו','ww')}${g('📝','עבר סדיר','-ed','pr')}${g('⚡','עבר לא סדיר','went / ate','pi')}
+  </div>`;
   const act={fc:()=>flashcards(CAT),wq:()=>wordQuiz(CAT),sp:()=>spell(CAT),mem:()=>memory(CAT),
    nq:()=>wordQuiz('n'),mq:()=>wordQuiz('m'),sn:()=>seq('סדרו מספרים',N.filter(x=>x[1]>=10&&x[1]%10===0).map(x=>x[0]),'לחצו לפי הסדר: מהקטן לגדול'),sm:()=>seq('סדרו חודשים',M.map(m=>m[0]),'לחצו לפי הסדר: מינואר עד דצמבר'),
    ch:()=>circle('have','have / has'),cb:()=>circle('be','am / is / are'),sh:()=>sortGame('have','מיון have / has'),sb:()=>sortGame('be','מיון am / is / are'),
-   sf:shortForms,tb:tables,bd:build,tr:translateGame};
+   sf:shortForms,tb:tables,bd:build,tr:translateGame,
+   ps:presentSimple,dc:()=>dictation(CAT),ww:pastWasWere,pr:pastRegular,pi:pastIrregular};
   app.querySelectorAll('[data-g]').forEach(b=>b.onclick=act[b.dataset.g]);
   app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{CAT=b.dataset.c;home()});
 }

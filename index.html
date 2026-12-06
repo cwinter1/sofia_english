@@ -117,6 +117,26 @@ const BODY_W=BODY.map(([en,he])=>({en,he,cat:'bd'}));
 /* extend WORDS with new cats */
 WORDS.push(...SCHOOL_W,...FOOD_W,...ANIMALS_W,...BODY_W);
 
+/* ---------- Question Words data ---------- */
+const QWORDS_OPTS=['What','Who','Where','When','Why','How','How many','How old'];
+const QPAIRS=[
+  ['_____ is your name?','What','מה השם שלך?'],
+  ['_____ are you from?','Where','מאיפה את?'],
+  ['_____ is your best friend?','Who','מי החבר הכי טוב שלך?'],
+  ['_____ is your birthday?','When','מתי יום ההולדת שלך?'],
+  ['_____ do you like ice cream?','Why','למה את אוהבת גלידה?'],
+  ['_____ do you spell "cat"?','How','איך מאיים "cat"?'],
+  ['_____ books do you have?','How many','כמה ספרים יש לך?'],
+  ['_____ are you?','How old','בת כמה את?'],
+  ['_____ is your teacher?','Who','מי המורה שלך?'],
+  ['_____ do you eat for lunch?','What','מה את אוכלת לצהריים?'],
+  ['_____ is your school?','Where','איפה בית הספר שלך?'],
+  ['_____ do you go to bed?','When','מתי את הולכת לישון?'],
+  ['_____ do you study English?','Why','למה את לומדת אנגלית?'],
+  ['_____ do you get to school?','How','איך את מגיעה לבית הספר?'],
+  ['_____ siblings do you have?','How many','כמה אחים ואחיות יש לך?'],
+];
+
 /* ---------- Present Simple data ---------- */
 const PRESENT_SUBJ=['I','You','We','They','He','She','It'];
 const PRESENT_VERBS=[
@@ -187,7 +207,8 @@ const GAME_NAMES={fc:'כרטיסיות',wq:'חידון מילים',sp:'איות'
   nq:'חידון מספרים',mq:'חידון חודשים',sn:'סדרו מספרים',sm:'סדרו חודשים',
   ch:'have / has (הקפה)',cb:'am / is / are (הקפה)',sh:'מיון have / has',sb:'מיון am / is / are',
   sf:'צורות מקוצרות',tb:'טבלאות',bd:'בנו משפט',tr:'תרגמו',
-  ps:'זמן הווה פשוט',dc:'כתיב — כתיבה נכונה',ww:'was / were',pr:'עבר סדיר',pi:'עבר לא סדיר'};
+  ps:'זמן הווה פשוט',dc:'כתיב — כתיבה נכונה',ww:'was / were',pr:'עבר סדיר',pi:'עבר לא סדיר',
+  qw:'מילות שאלה'};
 let currentGameId='';
 function loadTrack(){try{return JSON.parse(localStorage.getItem('sofia_track')||'{}')}catch(e){return{}}}
 
@@ -578,6 +599,15 @@ function pastIrregular(){
   }));
 }
 
+/* ---------- Question Words game ---------- */
+function questionWords(){
+  runChoice('מילות שאלה',()=>shuffle(QPAIRS).slice(0,10).map(([q,ans,he])=>{
+    const wrong=shuffle(QWORDS_OPTS.filter(w=>w!==ans)).slice(0,3);
+    const opts=shuffle([ans,...wrong]);
+    return{prompt:q,pen:true,hint:he,options:opts,oen:true,answer:ans};
+  }));
+}
+
 /* ---------- reference tables ---------- */
 function tables(){
   app.innerHTML=`${topbar('טבלאות עזר')}
@@ -687,6 +717,7 @@ function home(){
    ${g('🔵','have / has','הקיפו את המילה','ch')}${g('🟢','am / is / are','הקיפו את המילה','cb')}
    ${g('🗂️','מיון have / has','מי הולך עם מה?','sh')}${g('🗂️','מיון am / is / are','מי הולך עם מה?','sb')}
    ${g('✂️','<span class="en">I\'m, He\'s</span>','צורות מקוצרות','sf')}${g('📖','טבלאות','עזרה','tb')}
+   ${g('❓','מילות שאלה','<span class="en">what / who / where</span>','qw')}
   </div>
   <h2>💬 משפטים</h2>
   <div class="grid">${g('🧱','בנו משפט','סדרו את המילים','bd')}${g('🔁','תרגמו','בחרו תרגום','tr')}</div>
@@ -702,7 +733,8 @@ function home(){
    nq:()=>wordQuiz('n'),mq:()=>wordQuiz('m'),sn:()=>seq('סדרו מספרים',N.filter(x=>x[1]>=10&&x[1]%10===0).map(x=>x[0]),'לחצו לפי הסדר: מהקטן לגדול'),sm:()=>seq('סדרו חודשים',M.map(m=>m[0]),'לחצו לפי הסדר: מינואר עד דצמבר'),
    ch:()=>circle('have','have / has'),cb:()=>circle('be','am / is / are'),sh:()=>sortGame('have','מיון have / has'),sb:()=>sortGame('be','מיון am / is / are'),
    sf:shortForms,tb:tables,bd:build,tr:translateGame,
-   ps:presentSimple,dc:()=>dictation(CAT),ww:pastWasWere,pr:pastRegular,pi:pastIrregular};
+   ps:presentSimple,dc:()=>dictation(CAT),ww:pastWasWere,pr:pastRegular,pi:pastIrregular,
+   qw:questionWords};
   app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{currentGameId=b.dataset.g;act[b.dataset.g]()});
   app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{CAT=b.dataset.c;home()});
   // dad report button
